@@ -1,7 +1,7 @@
 project:
   type: website
   output-dir: docs
-   index.qmd
+    - index.qmd
     - eda.qmd
     - 154rf.qmd
     - extension1.qmd
