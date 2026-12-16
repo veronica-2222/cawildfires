@@ -1,0 +1,299 @@
+---
+title: "Random Forest"
+description: 
+  Random Forest and Results
+format:
+  html:
+    code-fold: true
+    code-summary: "Show the code"
+message: false
+warning: false
+---
+
+```{r}
+library(ggplot2)
+library(dplyr)
+library(e1071)
+```
+
+```{r}
+fire_data <- read.csv("fire-data.csv")
+
+fire_data_new <- fire_data |>
+  filter(X..Damage != "Inaccessible")
+
+fire_data_new |>
+  ggplot(aes(x = X..Damage)) +
+  geom_bar() +
+  theme_minimal()
+
+fire_data_new <- fire_data_new |>
+  mutate(binary_damage = case_when(
+    X..Damage == "Affected (>0-10%)" ~ "Damaged",
+    X..Damage == "Minor (10-25%)" ~ "Damaged",
+    X..Damage == "Destroyed (>50%)" ~ "Damaged",
+    X..Damage == "Major (25-50%)" ~ "Damaged",
+    X..Damage == "No Damage" ~ "No Damage"
+  ))
+
+fire_data_new |>
+  ggplot(aes(x = binary_damage)) +
+  geom_bar() +
+  labs(
+    x = "Damage Type",
+    title = "Proportion of Property Damage"
+  ) +
+  theme_minimal()
+
+train_id <- sample(1:nrow(fire_data_new), round(0.8*nrow(fire_data_new)))
+fire_train <- fire_data_new[train_id, ]
+fire_test <- fire_data_new[-train_id, ]
+```
+
+
+
+
+
+A Random Forest is an ensemble classification method that combines predictions from many decision trees, each trained on a bootstrapped sample of the data and a random subset of predictors. It is particularly relevant to this project because ghe nine structural predictors are categorical, and Random Forests can model them directly without dummy-variable encoding or standardization.
+
+Unlike the linear SVM, a Random Forest can capture nonlinear relationships and interactions between structural characteristics. It can also estimate variable importance, helping identify which building features are most informative for predicting wildfire damage. This gives a useful comparison between a linear classification boundary and a more flexible, tree-based approach.
+
+
+
+
+```{r}
+#| cache: true
+library(randomForest)
+
+# Define predictors (already defined above in your SVM section)
+predictors <- c(
+  "Structure.Category",
+  "X..Roof.Construction",
+  "X..Eaves",
+  "X..Exterior.Siding",
+  "X..Window.Pane",
+  "X..Deck.Porch.On.Grade",
+  "X..Deck.Porch.Elevated",
+  "X..Patio.Cover.Carport.Attached.to.Structure",
+  "X..Fence.Attached.to.Structure"
+)
+
+# Prepare training and test datasets
+fire_train_rf <- fire_train
+fire_test_rf <- fire_test
+
+# Convert predictors to character first
+for (var in predictors) {
+  fire_train_rf[[var]] <- as.character(fire_train_rf[[var]])
+  fire_test_rf[[var]] <- as.character(fire_test_rf[[var]])
+
+  # Replace missing or blank values with Unknown
+  fire_train_rf[[var]][
+    is.na(fire_train_rf[[var]]) |
+      trimws(fire_train_rf[[var]]) == ""
+  ] <- "Unknown"
+
+  fire_test_rf[[var]][
+    is.na(fire_test_rf[[var]]) |
+      trimws(fire_test_rf[[var]]) == ""
+  ] <- "Unknown"
+
+  # Identify categories absent from training data
+  unseen <- !fire_test_rf[[var]] %in% unique(fire_train_rf[[var]])
+
+  # Assign unseen categories to Other
+  fire_test_rf[[var]][unseen] <- "Other"
+
+  # Establish consistent factor levels
+  all_levels <- union(
+    unique(fire_train_rf[[var]]),
+    "Other"
+  )
+
+  fire_train_rf[[var]] <- factor(
+    fire_train_rf[[var]],
+    levels = all_levels
+  )
+
+  fire_test_rf[[var]] <- factor(
+    fire_test_rf[[var]],
+    levels = all_levels
+  )
+}
+
+# Convert response variable to factor
+fire_train_rf$binary_damage <- factor(
+  fire_train_rf$binary_damage,
+  levels = c("No Damage", "Damaged")
+)
+
+fire_test_rf$binary_damage <- factor(
+  fire_test_rf$binary_damage,
+  levels = c("No Damage", "Damaged")
+)
+
+# Train Random Forest
+set.seed(47)
+
+rf_model <- randomForest(
+  x = fire_train_rf[, predictors],
+  y = fire_train_rf$binary_damage,
+  ntree = 500,
+  importance = TRUE
+)
+
+# Model summary
+print(rf_model)
+```
+
+
+
+### Test performance:
+
+
+
+```{r}
+#| cache: true
+# Predict test outcomes
+rf_test_predictions <- predict(
+  rf_model,
+  newdata = fire_test_rf[, predictors]
+)
+
+# Confusion matrix
+rf_test_table <- table(
+  Actual = fire_test_rf$binary_damage,
+  Predicted = rf_test_predictions
+)
+
+rf_test_table
+
+# Test accuracy
+rf_test_accuracy <- mean(
+  rf_test_predictions == fire_test_rf$binary_damage
+)
+
+# Test sensitivity
+rf_test_sensitivity <- rf_test_table["Damaged", "Damaged"] /
+  sum(rf_test_table["Damaged", ])
+
+# Test specificity
+rf_test_specificity <- rf_test_table["No Damage", "No Damage"] /
+  sum(rf_test_table["No Damage", ])
+
+rf_test_accuracy
+rf_test_sensitivity
+rf_test_specificity
+```
+
+
+
+### Training performance:
+
+
+
+```{r}
+#| cache: true
+# Predict training outcomes
+rf_train_predictions <- predict(
+  rf_model,
+  newdata = fire_train_rf[, predictors]
+)
+
+# Confusion matrix
+rf_train_table <- table(
+  Actual = fire_train_rf$binary_damage,
+  Predicted = rf_train_predictions
+)
+
+rf_train_table
+
+# Training accuracy
+rf_train_accuracy <- mean(
+  rf_train_predictions == fire_train_rf$binary_damage
+)
+
+# Training sensitivity
+rf_train_sensitivity <- rf_train_table["Damaged", "Damaged"] /
+  sum(rf_train_table["Damaged", ])
+
+# Training specificity
+rf_train_specificity <- rf_train_table["No Damage", "No Damage"] /
+  sum(rf_train_table["No Damage", ])
+
+rf_train_accuracy
+rf_train_sensitivity
+rf_train_specificity
+```
+
+
+
+
+### Train vs Test Performance
+
+
+
+```{r}
+#| cache: true
+rf_performance <- data.frame(
+  Metric = c("Accuracy", "Sensitivity", "Specificity"),
+  Training = c(
+    rf_train_accuracy,
+    rf_train_sensitivity,
+    rf_train_specificity
+  ),
+  Test = c(
+    rf_test_accuracy,
+    rf_test_sensitivity,
+    rf_test_specificity
+  )
+)
+
+rf_performance$Training <- sprintf(
+  "%.2f%%", rf_performance$Training * 100
+)
+
+rf_performance$Test <- sprintf(
+  "%.2f%%", rf_performance$Test * 100
+)
+
+knitr::kable(
+  rf_performance,
+  col.names = c("Metric", "Training", "Test"),
+  caption = "Training and Test Performance of the Random Forest"
+)
+```
+
+
+
+
+### Variable Importance:
+
+
+
+```{r}
+#| cache: true
+# Variable importance
+importance(rf_model)
+
+# Plot variable importance
+varImpPlot(
+  rf_model,
+  type = 2,
+  main = "Random Forest Variable Importance",
+  n.var = 9
+)
+```
+
+
+
+### Findings
+The Random Forest achieved a test accuracy of 86.11%, sensitivity of 81.02%, and specificity of 93.40%. These results indicate that the model correctly classified approximately 86% of properties in the test dataset. It was more effective at identifying damaged properties than the linear SVM, with a slightly higher sensitivity (81.02% compared to 80.61%). However, its specificity was lower (93.40% compared to 95.66%), meaning that it was more likely to incorrectly classify undamaged properties as damaged. Overall, the Random Forest demonstrated relatively balanced performance across the two damage categories, although it performed slightly worse in terms of overall accuracy than the linear SVM.
+
+The difference between training and test performance was relatively small. Training accuracy was 87.89%, compared to 86.11% on the test dataset. Similarly, training sensitivity and specificity were 82.60% and 95.42%, respectively, compared to 81.02% and 93.40% on the test dataset. These modest differences suggest that the Random Forest did not substantially overfit the training data and was able to generalize reasonably well to unseen observations.
+
+The variable importance analysis provides additional insight into which structural characteristics contributed most to the Random Forest's predictions. Exterior siding had the highest importance, followed by eaves and roof construction, based on mean decrease in accuracy. This suggests that these characteristics provided the most useful information for distinguishing between damaged and undamaged properties. In contrast, elevated decks and porches had the lowest variable importance, indicating that they contributed relatively little to the model's predictive performance. However, variable importance measures reflect predictive usefulness rather than causal effects; these results do not establish that changing a particular structural characteristic would necessarily reduce wildfire damage.
+
+When comparing the Random Forest with the linear SVM, the SVM achieved slightly higher overall test accuracy (86.80% versus 86.11%) and higher specificity (95.66% versus 93.40%). The Random Forest achieved slightly higher sensitivity (81.02% versus 80.61%), making it marginally better at identifying properties that experienced damage. Thus, the models demonstrate a trade-off between identifying damaged properties and correctly recognizing undamaged properties. The SVM performed better overall, particularly in avoiding false positive predictions, while the Random Forest was better at detecting damaged structures.
+
+These findings suggest that allowing for nonlinear relationships and interactions through a Random Forest did not substantially improve predictive performance compared with the linear SVM. Although the Random Forest provides useful information about variable importance and potentially more complex relationships between structural characteristics, its predictive accuracy was slightly lower. Both models performed considerably better at identifying undamaged properties than damaged properties, highlighting the challenge of predicting wildfire damage using structural characteristics alone. This may reflect the influence of additional factors, such as fire intensity, wind conditions, surrounding vegetation, topography, and firefighting efforts, which are not captured by the nine structural predictors used in our models.

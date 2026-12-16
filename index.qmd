@@ -1,0 +1,6 @@
+---
+title: "Math 154 Project"
+---
+# Is Your House Fire-Resilient? A Machine Learning Approach to Predicting Residential Wildfire Resilience
+
+### This website is for Math 154 Computational Statistics Final Project created by Amber Feng, Veronica De Leon, and Ryan Mooney.

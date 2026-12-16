@@ -1,0 +1,236 @@
+---
+title: "Support Vector Machine"
+description: 
+  Support Vector Machine and Results
+format:
+  html:
+    code-fold: true
+    code-summary: "Show the code"
+message: false
+warning: false
+---
+
+
+
+```{r}
+library(ggplot2)
+library(dplyr)
+library(e1071)
+```
+
+```{r}
+fire_data <- read.csv("fire-data.csv")
+
+fire_data_new <- fire_data |>
+  filter(X..Damage != "Inaccessible")
+
+fire_data_new |>
+  ggplot(aes(x = X..Damage)) +
+  geom_bar() +
+  theme_minimal()
+
+fire_data_new <- fire_data_new |>
+  mutate(binary_damage = case_when(
+    X..Damage == "Affected (>0-10%)" ~ "Damaged",
+    X..Damage == "Minor (10-25%)" ~ "Damaged",
+    X..Damage == "Destroyed (>50%)" ~ "Damaged",
+    X..Damage == "Major (25-50%)" ~ "Damaged",
+    X..Damage == "No Damage" ~ "No Damage"
+  ))
+
+fire_data_new |>
+  ggplot(aes(x = binary_damage)) +
+  geom_bar() +
+  labs(
+    x = "Damage Type",
+    title = "Proportion of Property Damage"
+  ) +
+  theme_minimal()
+
+train_id <- sample(1:nrow(fire_data_new), round(0.8*nrow(fire_data_new)))
+fire_train <- fire_data_new[train_id, ]
+fire_test <- fire_data_new[-train_id, ]
+```
+
+
+### Linear Support Vector Machine (SVM)
+We trained a linear-kernel Support Vector Machine (SVM) using the structural characteristics identified during EDA to classify properties as either Damaged or No Damage. SVMs are supervised machine learning algorithms that classify observations by identifying a hyperplane that separates different outcome classes. The algorithm identifies the hyperplane that maximizes the margin between the boundary and the closest observations from each class. These observations, known as support vectors, are influential in determining the position of the decision boundary.
+
+We selected the nine structural predictors explored during EDA: structure category, roof construction, eaves, exterior siding, window pane, deck/porch on grade, deck/porch elevated, patio cover/carport attached to the structure, and fence attached to the structure.
+
+Because all nine predictors are categorical, we first converted them into numerical representations using dummy-variable encoding. This process creates a binary indicator for each category within a predictor, allowing the SVM to incorporate categorical characteristics into classification. 
+
+We encoded the response variable numerically, assigning 1 to No Damage and 2 to Damaged. We used the LiblineaR package to fit a linear SVM, specifying a cost parameter of 1. We selected this package because it is designed to handle large datasets. The cost parameter controls the trade-off between maximizing the classification margin and penalizing observations that are incorrectly classified or fall within the margin. A linear kernel was selected to provide a computationally efficient approach for fitting the model to our relatively large dataset.
+
+```{r}
+#| cache: true
+library(LiblineaR)
+set.seed(47)
+predictors <- c(
+  "Structure.Category",
+  "X..Roof.Construction",
+  "X..Eaves",
+  "X..Exterior.Siding",
+  "X..Window.Pane",
+  "X..Deck.Porch.On.Grade",
+  "X..Deck.Porch.Elevated",
+  "X..Patio.Cover.Carport.Attached.to.Structure",
+  "X..Fence.Attached.to.Structure"
+)
+
+# combine predictors for encoding
+x_all <- bind_rows(
+  fire_train[, predictors],
+  fire_test[, predictors]
+)
+
+# convert predictors to categorical variables
+x_all <- x_all |>
+  mutate(across(everything(), as.factor))
+
+# Create dummy-variable matrix
+x_all_matrix <- model.matrix(~ . - 1, data = x_all)
+
+# Separate training and test predictors
+x_train <- x_all_matrix[1:nrow(fire_train), ]
+x_test <- x_all_matrix[(nrow(fire_train) + 1):nrow(x_all_matrix), ]
+
+# Convert response to numeric
+y_train <- ifelse(fire_train$binary_damage == "Damaged", 2, 1)
+
+# linear SVM
+svm_model <- LiblineaR(
+  data = x_train,
+  target = y_train,
+  type = 2,
+  cost = 1,
+  bias = 1
+)
+```
+
+### SVM Evaluation
+
+After training the SVM, we evaluated its classification performance using the test dataset. We measured accuracy, sensitivity, and specificity to assess the model's ability to distinguish between damaged and undamaged properties.
+
+Accuracy measures the proportion of all observations that were correctly classified, providing an overall measure of model performance. Sensitivity measures the proportion of actually damaged properties that the model correctly identifies as Damaged. Specificity measures the proportion of properties with No Damage that the model correctly identifies as No Damage.
+
+We first evaluated the model using the test dataset, which was not used during model training. We generated predictions and compared them with the actual damage classifications to construct a confusion matrix. We then calculated accuracy, sensitivity, and specificity.
+
+```{r}
+#| cache: true
+# Predict test outcomes
+test_predictions <- predict(svm_model, x_test)$predictions
+
+# Convert predictions back to labels
+test_predictions <- factor(
+  test_predictions,
+  levels = c(1, 2),
+  labels = c("No Damage", "Damaged")
+)
+
+# Ensure actual outcomes have matching factor levels
+test_actual <- factor(
+  fire_test$binary_damage,
+  levels = c("No Damage", "Damaged")
+)
+
+# confusion matrix
+test_table <- table(
+  Actual = test_actual,
+  Predicted = test_predictions
+)
+
+test_table
+
+# Calculate test accuracy
+test_accuracy <- mean(test_predictions == test_actual)
+
+# Calculate test sensitivity
+test_sensitivity <- test_table["Damaged", "Damaged"] /
+  sum(test_table["Damaged", ])
+
+# Calculate test specificity
+test_specificity <- test_table["No Damage", "No Damage"] /
+  sum(test_table["No Damage", ])
+
+test_accuracy
+test_sensitivity
+test_specificity
+```
+
+Next, we evaluated the model on the training dataset to compare its performance with the test results. Comparing training and test performance helps us identify potential signs of overfitting or underfitting. Overfitting may occur when a model performs substantially better on the training data than on the test data, suggesting that it has learned patterns specific to the training observations that do not generalize well. Conversely, similarly low performance across both datasets may indicate that the model is underfitting and failing to capture important patterns in the data.
+```{r}
+#| cache: true
+# Predict training outcomes
+train_predictions <- predict(svm_model, x_train)$predictions
+
+# Convert predictions back to labels
+train_predictions <- factor(
+  train_predictions,
+  levels = c(1, 2),
+  labels = c("No Damage", "Damaged")
+)
+
+# Ensure actual outcomes have matching factor levels
+train_actual <- factor(
+  fire_train$binary_damage,
+  levels = c("No Damage", "Damaged")
+)
+
+# Create confusion matrix
+train_table <- table(
+  Actual = train_actual,
+  Predicted = train_predictions
+)
+
+train_table
+
+# Calculate training accuracy
+train_accuracy <- mean(train_predictions == train_actual)
+
+# Calculate training sensitivity
+train_sensitivity <- train_table["Damaged", "Damaged"] /
+  sum(train_table["Damaged", ])
+
+# Calculate training specificity
+train_specificity <- train_table["No Damage", "No Damage"] /
+  sum(train_table["No Damage", ])
+
+train_accuracy
+train_sensitivity
+train_specificity
+```
+
+Finally, we compared the model's performance across the training and test datasets using accuracy, sensitivity, and specificity. Presenting these metrics together allows us to evaluate both the model's overall classification performance and its ability to identify each damage class.
+```{r}
+# Create model performance comparison table
+model_performance <- data.frame(
+  Metric = c("Accuracy", "Sensitivity", "Specificity"),
+  Training = c(
+    train_accuracy,
+    train_sensitivity,
+    train_specificity
+  ),
+  Test = c(
+    test_accuracy,
+    test_sensitivity,
+    test_specificity
+  )
+)
+
+# Format percentages
+model_performance$Training <- sprintf(
+  "%.2f%%", model_performance$Training * 100
+)
+
+model_performance$Test <- sprintf(
+  "%.2f%%", model_performance$Test * 100
+)
+
+# Display comparison table
+knitr::kable(
+  model_performance,
+  col.names = c("Metric", "Training", "Test"),
+  caption = "Training and Test Performance of the Linear SVM"
+)
+```

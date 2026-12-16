@@ -12,34 +12,27 @@ website:
         text: Home
       - href: eda.qmd
         text: Exploratory Data Analysis
-      - sidebar:Models
-      - sidebar: Extension
+      - href: sidebar:Models
+        text: Models
+      - href: sidebar:Extension
+        text: Extension
       
   sidebar:
     - id: Models
       title: "Support Vector Machine and Random Forest"
-      style: "docked"
-      background: light
-      collapse-level: 2
       contents: 
         - 154svm.qmd
         - 154rf.qmd
-
-  sidebar:
+        
     - id: Extension
-    title: "Sementic Embedding and Interactive Map"
-    style: "docked"
-    background: light
-    collapse-level: 2
-    contents: 
-      - extension1.qmd
-      - extension2. qmd
+      title: "Sementic Embedding and Interactive Map"
+      contents: 
+        - extension1.qmd
+        - extension2.qmd
 
 format:
   html:
-    theme: 
-      dark: Lux
+    theme: Lux
     css: styles.css
-    toc: true
 
 editor: visual
