@@ -16,6 +16,8 @@ website:
         text: Models
       - href: sidebar:Extension
         text: Extension
+      - href: summary.qmd
+        text: Summary of Results
       
   sidebar:
     - id: Models

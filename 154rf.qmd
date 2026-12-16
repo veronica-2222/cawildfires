@@ -19,15 +19,11 @@ library(e1071)
 ```
 
 ```{r}
+# to get the data
 fire_data <- read.csv("fire-data.csv")
 
 fire_data_new <- fire_data |>
   filter(X..Damage != "Inaccessible")
-
-fire_data_new |>
-  ggplot(aes(x = X..Damage)) +
-  geom_bar() +
-  theme_minimal()
 
 fire_data_new <- fire_data_new |>
   mutate(binary_damage = case_when(
@@ -37,15 +33,6 @@ fire_data_new <- fire_data_new |>
     X..Damage == "Major (25-50%)" ~ "Damaged",
     X..Damage == "No Damage" ~ "No Damage"
   ))
-
-fire_data_new |>
-  ggplot(aes(x = binary_damage)) +
-  geom_bar() +
-  labs(
-    x = "Damage Type",
-    title = "Proportion of Property Damage"
-  ) +
-  theme_minimal()
 
 train_id <- sample(1:nrow(fire_data_new), round(0.8*nrow(fire_data_new)))
 fire_train <- fire_data_new[train_id, ]
@@ -142,7 +129,7 @@ rf_model <- randomForest(
 print(rf_model)
 ```
 ### Test performance:
-```{r}
+```{r, results = 'hide'}
 #| cache: true
 # Predict test outcomes
 rf_test_predictions <- predict(
@@ -176,7 +163,7 @@ rf_test_sensitivity
 rf_test_specificity
 ```
 ### Training performance:
-```{r}
+```{r, results = 'hide'}
 #| cache: true
 # Predict training outcomes
 rf_train_predictions <- predict(
@@ -243,11 +230,13 @@ knitr::kable(
 ```
 
 ### Variable Importance:
-```{r}
+```{r, results = 'hide'}
 #| cache: true
 # Variable importance
 importance(rf_model)
+```
 
+```{r}
 # Plot variable importance
 varImpPlot(
   rf_model,
