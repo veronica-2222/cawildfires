@@ -10,12 +10,11 @@ message: false
 warning: false
 ---
 
-
-
 ```{r}
 library(ggplot2)
 library(dplyr)
 library(e1071)
+library(randomForest)
 ```
 
 ```{r}
@@ -39,14 +38,12 @@ fire_train <- fire_data_new[train_id, ]
 fire_test <- fire_data_new[-train_id, ]
 ```
 
-
 A Random Forest is an ensemble classification method that combines predictions from many decision trees, each trained on a bootstrapped sample of the data and a random subset of predictors. It is particularly relevant to this project because ghe nine structural predictors are categorical, and Random Forests can model them directly without dummy-variable encoding or standardization.
 
 Unlike the linear SVM, a Random Forest can capture nonlinear relationships and interactions between structural characteristics. It can also estimate variable importance, helping identify which building features are most informative for predicting wildfire damage. This gives a useful comparison between a linear classification boundary and a more flexible, tree-based approach.
 
 ```{r}
 #| cache: true
-library(randomForest)
 
 # Define predictors (already defined above in your SVM section)
 predictors <- c(
@@ -128,7 +125,9 @@ rf_model <- randomForest(
 # Model summary
 print(rf_model)
 ```
+
 ### Test performance:
+
 ```{r, results = 'hide'}
 #| cache: true
 # Predict test outcomes
@@ -162,7 +161,9 @@ rf_test_accuracy
 rf_test_sensitivity
 rf_test_specificity
 ```
+
 ### Training performance:
+
 ```{r, results = 'hide'}
 #| cache: true
 # Predict training outcomes
@@ -198,6 +199,7 @@ rf_train_specificity
 ```
 
 ### Train vs Test Performance
+
 ```{r}
 #| cache: true
 rf_performance <- data.frame(
@@ -230,6 +232,7 @@ knitr::kable(
 ```
 
 ### Variable Importance:
+
 ```{r, results = 'hide'}
 #| cache: true
 # Variable importance
@@ -245,7 +248,9 @@ varImpPlot(
   n.var = 9
 )
 ```
+
 ### Findings
+
 The Random Forest achieved a test accuracy of 86.11%, sensitivity of 81.02%, and specificity of 93.40%. These results indicate that the model correctly classified approximately 86% of properties in the test dataset. It was more effective at identifying damaged properties than the linear SVM, with a slightly higher sensitivity (81.02% compared to 80.61%). However, its specificity was lower (93.40% compared to 95.66%), meaning that it was more likely to incorrectly classify undamaged properties as damaged. Overall, the Random Forest demonstrated relatively balanced performance across the two damage categories, although it performed slightly worse in terms of overall accuracy than the linear SVM.
 
 The difference between training and test performance was relatively small. Training accuracy was 87.89%, compared to 86.11% on the test dataset. Similarly, training sensitivity and specificity were 82.60% and 95.42%, respectively, compared to 81.02% and 93.40% on the test dataset. These modest differences suggest that the Random Forest did not substantially overfit the training data and was able to generalize reasonably well to unseen observations.

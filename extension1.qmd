@@ -10,8 +10,6 @@ message: false
 warning: false
 ---
 
-
-
 ```{r}
 library(ggplot2)
 library(dplyr)
@@ -46,6 +44,164 @@ fire_test <- fire_data_new[-train_id, ]
 ```
 
 
+```{r, results = 'hide'}
+#svm code
+#| cache: true
+library(LiblineaR)
+set.seed(47)
+predictors <- c(
+  "Structure.Category",
+  "X..Roof.Construction",
+  "X..Eaves",
+  "X..Exterior.Siding",
+  "X..Window.Pane",
+  "X..Deck.Porch.On.Grade",
+  "X..Deck.Porch.Elevated",
+  "X..Patio.Cover.Carport.Attached.to.Structure",
+  "X..Fence.Attached.to.Structure"
+)
+
+# combine predictors for encoding
+x_all <- bind_rows(
+  fire_train[, predictors],
+  fire_test[, predictors]
+)
+
+# convert predictors to categorical variables
+x_all <- x_all |>
+  mutate(across(everything(), as.factor))
+
+# Create dummy-variable matrix
+x_all_matrix <- model.matrix(~ . - 1, data = x_all)
+
+# Separate training and test predictors
+x_train <- x_all_matrix[1:nrow(fire_train), ]
+x_test <- x_all_matrix[(nrow(fire_train) + 1):nrow(x_all_matrix), ]
+
+# Convert response to numeric
+y_train <- ifelse(fire_train$binary_damage == "Damaged", 2, 1)
+
+# linear SVM
+svm_model <- LiblineaR(
+  data = x_train,
+  target = y_train,
+  type = 2,
+  cost = 1,
+  bias = 1
+)
+
+# Predict test outcomes
+test_predictions <- predict(svm_model, x_test)$predictions
+
+# Convert predictions back to labels
+test_predictions <- factor(
+  test_predictions,
+  levels = c(1, 2),
+  labels = c("No Damage", "Damaged")
+)
+
+# Ensure actual outcomes have matching factor levels
+test_actual <- factor(
+  fire_test$binary_damage,
+  levels = c("No Damage", "Damaged")
+)
+
+# confusion matrix
+test_table <- table(
+  Actual = test_actual,
+  Predicted = test_predictions
+)
+
+test_table
+
+# Calculate test accuracy
+test_accuracy <- mean(test_predictions == test_actual)
+
+# Calculate test sensitivity
+test_sensitivity <- test_table["Damaged", "Damaged"] /
+  sum(test_table["Damaged", ])
+
+# Calculate test specificity
+test_specificity <- test_table["No Damage", "No Damage"] /
+  sum(test_table["No Damage", ])
+
+test_accuracy
+test_sensitivity
+test_specificity
+
+# Predict training outcomes
+train_predictions <- predict(svm_model, x_train)$predictions
+
+# Convert predictions back to labels
+train_predictions <- factor(
+  train_predictions,
+  levels = c(1, 2),
+  labels = c("No Damage", "Damaged")
+)
+
+# Ensure actual outcomes have matching factor levels
+train_actual <- factor(
+  fire_train$binary_damage,
+  levels = c("No Damage", "Damaged")
+)
+
+# Create confusion matrix
+train_table <- table(
+  Actual = train_actual,
+  Predicted = train_predictions
+)
+
+train_table
+
+# Calculate training accuracy
+train_accuracy <- mean(train_predictions == train_actual)
+
+# Calculate training sensitivity
+train_sensitivity <- train_table["Damaged", "Damaged"] /
+  sum(train_table["Damaged", ])
+
+# Calculate training specificity
+train_specificity <- train_table["No Damage", "No Damage"] /
+  sum(train_table["No Damage", ])
+
+train_accuracy
+train_sensitivity
+train_specificity
+
+# Create model performance comparison table
+model_performance <- data.frame(
+  Metric = c("Accuracy", "Sensitivity", "Specificity"),
+  Training = c(
+    train_accuracy,
+    train_sensitivity,
+    train_specificity
+  ),
+  Test = c(
+    test_accuracy,
+    test_sensitivity,
+    test_specificity
+  )
+)
+
+# Format percentages
+model_performance$Training <- sprintf(
+  "%.2f%%", model_performance$Training * 100
+)
+
+model_performance$Test <- sprintf(
+  "%.2f%%", model_performance$Test * 100
+)
+
+# Display comparison table
+knitr::kable(
+  model_performance,
+  col.names = c("Metric", "Training", "Test"),
+  caption = "Training and Test Performance of the Linear SVM"
+)
+
+```
+
+
 The current two methods, SVM and random forest, treat categorical variables as encoded dummy variables. This encoding transforms each category within a categorical predictor into a separate binary feature. While this approach enables algorithms to process categorical data numerically, it fails to capture the intrinsic semantic relationships between categories. Metal and concrete share noncombustible properties that are relevant to wildfire resilience, yet full one-hot encoding treats them as equally dissimilar as metal and wood.
 
 Therefore, we decided to employ semantic embedding, which offers an alternative by representing categorical values as numerical vectors that capture meaningful relationships learned by a pre-trained language model. This approach may provide a more compact and informative representation of structural characteristics.
@@ -62,7 +218,7 @@ model <- import("sentence_transformers")$SentenceTransformer(
   "all-MiniLM-L6-v2",
   device = "cpu")
 ```
-### Creating the semantic model: 
+Creating the semantic model: 
 ```{r}
 # Embed each categorical predictor
 embedding_info <- setNames(lapply(predictors, function(var) {
@@ -127,8 +283,7 @@ x_train_reduced <- do.call(cbind, lapply(predictors, function(var) {
 
 dim(x_train_reduced)
 ```
-### Training SVM
-(using cross validation to tune parameters - only used 3 to save computational time):
+Training SVM (using cross validation to tune parameters - only used 3 to save computational time):
 ```{r}
 #| cache: true
 library(LiblineaR)
@@ -173,6 +328,7 @@ svm_model_embed <- LiblineaR(
 )
 ```
 
+### Model Evaluation
 Next, we evaluated the model on the test data set to compare its performance with the standard SVM performance. First, we transform the test data set.
 ```{r}
 #| cache: true
