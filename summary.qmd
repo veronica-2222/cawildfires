@@ -1,0 +1,21 @@
+---
+title: "Summary"
+format: html
+editor: visual
+---
+
+### Summary of Results
+
+-   Machine learning can effectively predict wildfire structure damage using building characteristics alone, with all models achieving approximately 85–87% test accuracy.
+
+-   The traditional linear SVM performed best overall, achieving 86.80% test accuracy, while the Random Forest achieved slightly higher sensitivity in identifying damaged structures.
+
+-   Exterior siding, eaves, and roof construction were the most influential structural predictors of wildfire damage in the Random Forest model.
+
+-   Models were more effective at identifying undamaged structures than damaged structures, suggesting that predicting damage is more challenging.
+
+-   Semantic embeddings did not improve model performance, indicating that representing categorical building features through semantic similarity did not provide a predictive advantage.
+
+-   Structural characteristics alone are insufficient to fully predict wildfire damage.
+
+-   Environmental factors such as fire intensity, wind, vegetation, and topography likely also influence outcomes.

@@ -1,6 +1,13 @@
 project:
   type: website
   output-dir: docs
+   index.qmd
+    - eda.qmd
+    - 154rf.qmd
+    - extension1.qmd
+    - 154svm.qmd
+    - extension2.qmd
+    - summary.qmd
 
 website:
   title: "Math 154 Project"
