@@ -1,0 +1,45 @@
+project:
+  type: website
+  output-dir: docs
+
+website:
+  title: "Math 154 Project"
+  navbar:
+    background: primary
+    search: true
+    left:
+      - href: index.qmd
+        text: Home
+      - href: eda.qmd
+        text: Exploratory Data Analysis
+      - sidebar:Models
+      - sidebar: Extension
+      
+  sidebar:
+    - id: Models
+      title: "Support Vector Machine and Random Forest"
+      style: "docked"
+      background: light
+      collapse-level: 2
+      contents: 
+        - 154svm.qmd
+        - 154rf.qmd
+
+  sidebar:
+    - id: Extension
+    title: "Sementic Embedding and Interactive Map"
+    style: "docked"
+    background: light
+    collapse-level: 2
+    contents: 
+      - extension1.qmd
+      - extension2. qmd
+
+format:
+  html:
+    theme: 
+      dark: Lux
+    css: styles.css
+    toc: true
+
+editor: visual
