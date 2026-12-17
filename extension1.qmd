@@ -208,7 +208,7 @@ Therefore, we decided to employ semantic embedding, which offers an alternative 
 
 The below extension investigates whether incorporating machine-learned semantic knowledge into traditional classification algorithms can improve predictive performance and better capture relationships relevant to residential wildfire resilience.
 
-We decided to incorporate a pretrained language model to transform each categorical predictor into a 384-dimensional semantic vector. The resulting vectors are concatenated with standardized quantitative predictors to form a single numerical representation of each observation. For p categorical predictors and q quantitative predictors, the SVM operates in a 384p+q dimensional space. However, the downside of this approach is the increase in dimensionality, which will be explored later in the limitation discussion. 
+We decided to incorporate a pretrained language model to transform each categorical predictor into a 384-dimensional semantic vector. For p categorical predictors and q quantitative predictors, the SVM operates in a 384p+q dimensional space. However, the downside of this approach is the increase in dimensionality, which will be explored later in the limitation discussion. 
 
 ```{r}
 library(reticulate)

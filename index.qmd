@@ -6,4 +6,8 @@ title: "Math 154 Project"
 
 ### This website is for Math 154 Computational Statistics Final Project created by Amber Feng, Veronica De Leon, and Ryan Mooney.
 
+[Website's Repo](https://github.com/veronica-2222/cawildfires)
+
+[Report's Repo](https://github.com/rymooney/154-project)
+
 ### 
